@@ -1,0 +1,161 @@
+-- =========================================
+-- 1️⃣ USERS TABLE
+-- =========================================
+CREATE TABLE users (
+    id SERIAL PRIMARY KEY,
+    username VARCHAR(50) UNIQUE NOT NULL,
+    password_hash TEXT NOT NULL,
+    role VARCHAR(20) CHECK (role IN ('admin', 'nurse', 'doctor')) NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- =========================================
+-- 2️⃣ DOCTORS TABLE
+-- =========================================
+CREATE TABLE doctors (
+    id SERIAL PRIMARY KEY,
+    full_name VARCHAR(100) NOT NULL,
+    specialty VARCHAR(100),
+    phone VARCHAR(20),
+    availability_status VARCHAR(20) DEFAULT 'available'
+);
+
+-- =========================================
+-- 3️⃣ PATIENTS TABLE
+-- =========================================
+CREATE TABLE patients (
+    id SERIAL PRIMARY KEY,
+    first_name VARCHAR(50),
+    last_name VARCHAR(50),
+    date_of_birth DATE,
+    gender VARCHAR(10),
+    phone VARCHAR(20),
+    emergency_contact VARCHAR(20),
+    medical_history TEXT,
+    allergies TEXT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- =========================================
+-- 4️⃣ BEDS TABLE
+-- =========================================
+CREATE TABLE beds (
+    id SERIAL PRIMARY KEY,
+    bed_number VARCHAR(10) UNIQUE NOT NULL,
+    room_number VARCHAR(10),
+    status VARCHAR(20) CHECK (
+        status IN ('available', 'occupied', 'cleaning')
+    ) DEFAULT 'available'
+);
+
+-- =========================================
+-- 5️⃣ EMERGENCY VISITS (CORE TABLE)
+-- =========================================
+CREATE TABLE emergency_visits (
+    id SERIAL PRIMARY KEY,
+
+    patient_id INT NOT NULL,
+    nurse_id INT,
+    doctor_id INT,
+    bed_id INT,
+
+    arrival_time TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+    status VARCHAR(20) CHECK (
+        status IN ('waiting', 'in_treatment', 'discharged')
+    ) DEFAULT 'waiting',
+
+    symptoms_text TEXT,
+
+    temperature FLOAT,
+    heart_rate INT,
+    blood_pressure VARCHAR(20),
+    oxygen_level INT,
+
+    priority_level VARCHAR(10),
+
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+    -- Foreign Keys
+    CONSTRAINT fk_patient
+        FOREIGN KEY(patient_id) REFERENCES patients(id)
+        ON DELETE CASCADE,
+
+    CONSTRAINT fk_nurse
+        FOREIGN KEY(nurse_id) REFERENCES users(id)
+        ON DELETE SET NULL,
+
+    CONSTRAINT fk_doctor
+        FOREIGN KEY(doctor_id) REFERENCES doctors(id)
+        ON DELETE SET NULL,
+
+    CONSTRAINT fk_bed
+        FOREIGN KEY(bed_id) REFERENCES beds(id)
+        ON DELETE SET NULL
+);
+
+-- =========================================
+-- 6️⃣ AI PREDICTIONS TABLE
+-- =========================================
+CREATE TABLE ai_predictions (
+    id SERIAL PRIMARY KEY,
+    visit_id INT NOT NULL,
+
+    predicted_condition VARCHAR(100),
+    confidence_score FLOAT,
+    risk_level VARCHAR(10),
+
+    model_used VARCHAR(50),
+
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT fk_visit_ai
+        FOREIGN KEY(visit_id) REFERENCES emergency_visits(id)
+        ON DELETE CASCADE
+);
+
+-- =========================================
+-- 7️⃣ MEDICAL REPORTS TABLE
+-- =========================================
+CREATE TABLE medical_reports (
+    id SERIAL PRIMARY KEY,
+    visit_id INT UNIQUE NOT NULL,
+    doctor_id INT NOT NULL,
+
+    diagnosis TEXT,
+    treatment TEXT,
+    notes TEXT,
+
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT fk_visit_report
+        FOREIGN KEY(visit_id) REFERENCES emergency_visits(id)
+        ON DELETE CASCADE,
+
+    CONSTRAINT fk_doctor_report
+        FOREIGN KEY(doctor_id) REFERENCES doctors(id)
+        ON DELETE SET NULL
+);
+
+-- =========================================
+-- 8️⃣ SYSTEM LOGS TABLE
+-- =========================================
+CREATE TABLE system_logs (
+    id SERIAL PRIMARY KEY,
+    user_id INT,
+    action TEXT,
+    timestamp TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT fk_user_log
+        FOREIGN KEY(user_id) REFERENCES users(id)
+        ON DELETE SET NULL
+);
+
+-- =========================================
+-- 9️⃣ INDEXES (PERFORMANCE BOOST)
+-- =========================================
+CREATE INDEX idx_patient_id ON emergency_visits(patient_id);
+CREATE INDEX idx_doctor_id ON emergency_visits(doctor_id);
+CREATE INDEX idx_visit_status ON emergency_visits(status);
+CREATE INDEX idx_ai_visit_id ON ai_predictions(visit_id);
+CREATE INDEX idx_logs_user_id ON system_logs(user_id);
